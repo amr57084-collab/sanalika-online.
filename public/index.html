@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+  <title>عالم مرحب - Sanalika Online</title>
+  <script src="/socket.io/socket.io.js"></script>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; user-select: none; }
+    body { margin: 0; background: #0f172a; color: white; overflow: hidden; }
+    
+    #loginScreen {
+      position: fixed; inset: 0; background: linear-gradient(135deg, #1e3a8a, #0f172a);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 100; padding: 20px;
+    }
+    .card {
+      background: rgba(30, 41, 59, 0.95); padding: 25px; border-radius: 16px;
+      border: 2px solid #38bdf8; width: 100%; max-width: 380px; text-align: center;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+    }
+    input, select {
+      width: 100%; padding: 12px; margin: 8px 0; border-radius: 10px; border: 1px solid #475569;
+      background: #0f172a; color: white; font-size: 16px;
+    }
+    .btn {
+      background: #0284c7; color: white; border: none; padding: 12px 20px; border-radius: 10px;
+      font-size: 16px; font-weight: bold; cursor: pointer; width: 100%; margin-top: 10px;
+    }
+    .btn:active { transform: scale(0.97); }
+    .color-row { display: flex; justify-content: space-between; gap: 8px; margin: 10px 0; }
+    .color-box { flex: 1; text-align: center; font-size: 13px; }
+    input[type="color"] { height: 40px; padding: 2px; cursor: pointer; }
+
+    #gameContainer { display: none; width: 100vw; height: 100vh; position: relative; }
+    canvas { display: block; width: 100%; height: 100%; }
+
+    #topBar {
+      position: absolute; top: 10px; left: 10px; right: 10px; display: flex;
+      justify-content: space-between; align-items: center; pointer-events: none; gap: 8px; flex-wrap: wrap;
+    }
+    .hud-pill {
+      background: rgba(15, 23, 42, 0.85); border: 1px solid #38bdf8; padding: 6px 14px;
+      border-radius: 20px; font-size: 14px; pointer-events: auto; display: flex; align-items: center; gap: 8px;
+    }
+    .hud-btn {
+      background: #2563eb; border: none; color: white; padding: 6px 12px; border-radius: 15px;
+      cursor: pointer; font-weight: bold; font-size: 13px;
+    }
+    .admin-btn { background: #dc2626; }
+
+    #announcementBar {
+      position: absolute; top: 60px; left: 50%; transform: translateX(-50%);
+      background: linear-gradient(90deg, #dc2626, #ea580c); color: white; padding: 10px 24px;
+      border-radius: 12px; font-weight: bold; display: none; z-index: 50; box-shadow: 0 4px 15px rgba(0,0,0,0.4);
+      text-align: center; max-width: 90%;
+    }
+
+    #bottomBar {
+      position: absolute; bottom: 10px; left: 10px; right: 10px; display: flex;
+      flex-direction: column; gap: 8px; pointer-events: none;
+    }
+    .actions-row { display: flex; gap: 6px; justify-content: center; pointer-events: auto; flex-wrap: wrap; }
+    .act-btn {
+      background: rgba(30, 41, 59, 0.9); border: 1px solid #64748b; color: white;
+      padding: 6px 12px; border-radius: 12px; font-size: 13px; cursor: pointer;
+    }
+    .chat-row { display: flex; gap: 8px; pointer-events: auto; max-width: 600px; width: 100%; margin: 0 auto; }
+    #chatInput { margin: 0; flex: 1; border-radius: 20px; padding: 10px 16px; }
+    #sendBtn { width: auto; margin: 0; border-radius: 20px; padding: 10px 20px; }
+
+    .modal {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7);
+      align-items: center; justify-content: center; z-index: 80; padding: 15px;
+    }
+    .modal-content {
+      background: #1e293b; border: 2px solid #38bdf8; border-radius: 16px; padding: 20px;
+      width: 100%; max-width: 450px; max-height: 85vh; overflow-y: auto;
+    }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+    .close-btn { background: #ef4444; border: none; color: white; width: 30px; height: 30px; border-radius: 50%; cursor: pointer; }
+    .player-item {
+      background: #0f172a; padding: 10px; border-radius: 10px; margin-bottom: 8px;
+      display: flex; flex-direction: column; gap: 6px; border: 1px solid #334155;
+    }
+    .admin-actions { display: flex; gap: 5px; flex-wrap: wrap; }
+    .mini-btn { padding: 4px 8px; border: none; border-radius: 6px; color: white; cursor: pointer; font-size: 12px; }
+  </style>
+</head>
+<body>
+
+  <div id="loginScreen">
+    <div class="card">
+      <h2 style="color:#38bdf8; margin-top:0;">🌍 عالم مرحب (Sanalika)</h2>
+      <p style="font-size:14px; color:#cbd5e1;">صمّم شخصيتك وادخل المدينة الآن</p>
+      <input type="text" id="playerName" placeholder="اكتب اسم شخصيتك..." maxlength="15" />
+      <div class="color-row">
+        <div class="color-box">البشرة<input type="color" id="skinColor" value="#f1c27d"></div>
+        <div class="color-box">القميص<input type="color" id="shirtColor" value="#3b82f6"></div>
+        <div class="color-box">الشعر<input type="color" id="hairColor" value="#1e293b"></div>
+      </div>
+      <button class="btn" onclick="enterWorld()">دخول اللعبة 🚀</button>
+    </div>
+  </div>
+
+  <div id="gameContainer">
+    <canvas id="worldCanvas"></canvas>
+
+    <div id="topBar">
+      <div class="hud-pill">
+        <span id="hudName">اللاعب</span> | 
+        <span>💰 <b id="hudCoins">500</b></span> |
+        <span id="hudRoom">الشارع الرئيسي</span>
+      </div>
+      <div class="hud-pill">
+        <button class="hud-btn" onclick="openModal('mapModal')">🗺️ الخريطة</button>
+        <button class="hud-btn" onclick="openModal('wardrobeModal')">👕 الخزانة</button>
+        <button class="hud-btn admin-btn" onclick="openAdmin()">🛡️ الإدارة</button>
+      </div>
+    </div>
+
+    <div id="announcementBar"></div>
+
+    <div id="bottomBar">
+      <div class="actions-row">
+        <button class="act-btn" onclick="sendAction('idle')">🧍 وقوف</button>
+        <button class="act-btn" onclick="sendAction('dance')">💃 رقص</button>
+        <button class="act-btn" onclick="sendAction('sit')">🪑 جلوس</button>
+        <button class="act-btn" onclick="sendAction('wave')">👋 تلويح</button>
+      </div>
+      <div class="chat-row">
+        <input type="text" id="chatInput" placeholder="اكتب رسالتك هنا..." maxlength="80" onkeypress="if(event.key==='Enter') sendChat()" />
+        <button class="btn" id="sendBtn" onclick="sendChat()">إرسال</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="mapModal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>🗺️ خريطة المدينة</h3>
+        <button class="close-btn" onclick="closeModal('mapModal')">X</button>
+      </div>
+      <button class="btn" onclick="goRoom('main_street')">🏙️ الشارع الرئيسي</button>
+      <button class="btn" style="background:#d97706;" onclick="goRoom('cafe')">☕ مقهى مرحب</button>
+      <button class="btn" style="background:#059669;" onclick="goRoom('beach')">🏖️ شاطئ الشمس</button>
+    </div>
+  </div>
+
+  <div id="wardrobeModal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>👕 تغيير المظهر</h3>
+        <button class="close-btn" onclick="closeModal('wardrobeModal')">X</button>
+      </div>
+      <div class="color-row">
+        <div class="color-box">البشرة<input type="color" id="editSkin" value="#f1c27d"></div>
+        <div class="color-box">القميص<input type="color" id="editShirt" value="#3b82f6"></div>
+        <div class="color-box">الشعر<input type="color" id="editHair" value="#1e293b"></div>
+      </div>
+      <button class="btn" onclick="saveLook()">حفظ المظهر ✅</button>
+    </div>
+  </div>
+
+  <div id="adminModal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 style="color:#f87171;">🛡️ لوحة تحكم الأدمن</h3>
+        <button class="close-btn" onclick="closeModal('adminModal')">X</button>
+      </div>
+      <div id="adminLoginBox">
+        <input type="password" id="adminPassInput" placeholder="أدخل كلمة مرور الأدمن (amr1234)" />
+        <button class="btn admin-btn" onclick="authAdmin()">دخول الإدارة</button>
+      </div>
+      <div id="adminPanelBox" style="display:none;">
+        <h4>📢 إعلان عام لكل اللاعبين</h4>
+        <div style="display:flex; gap:5px;">
+          <input type="text" id="announceText" placeholder="اكتب رسالة إدارية للجميع..." style="margin:0;" />
+          <button class="btn admin-btn" style="width:auto; margin:0;" onclick="sendAnnounce()">نشر</button>
+        </div>
+        <h4 style="margin-top:15px;">👥 اللاعبون المتصلون حالياً</h4>
+        <div id="adminPlayersList"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const socket = io();
+    const canvas = document.getElementById('worldCanvas');
+    const ctx = canvas.getContext('2d');
+
+    let myId = null;
+    let currentRoom = 'main_street';
+    let roomPlayers = {};
+    let bubbles = {};
+    let isAdmin = false;
+
+    const roomNames = {
+      main_street: 'الشارع الرئيسي',
+      cafe: 'مقهى مرحب',
+      beach: 'شاطئ الشمس'
+    };
+
+    function resize() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    function enterWorld() {
+      const name = document.getElementById('playerName').value.trim() || 'زائر';
+      const skin = document.getElementById('skinColor').value;
+      const shirt = document.getElementById('shirtColor').value;
+      const hair = document.getElementById('hairColor').value;
+
+      socket.emit('joinGame', { name, skin, shirt, hair });
+      document.getElementById('loginScreen').style.display = 'none';
+      document.getElementById('gameContainer').style.display = 'block';
+    }
+
+    socket.on('initPlayer', (p) => {
+      myId = p.id;
+      document.getElementById('hudName').innerText = p.name;
+      document.getElementById('hudCoins').innerText = p.coins;
+    });
+
+    socket.on('updateStats', (p) => {
