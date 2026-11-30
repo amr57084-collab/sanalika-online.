@@ -18,7 +18,7 @@
       border: 2px solid #38bdf8; width: 100%; max-width: 380px; text-align: center;
       box-shadow: 0 10px 30px rgba(0,0,0,0.5);
     }
-    input, select {
+    input {
       width: 100%; padding: 12px; margin: 8px 0; border-radius: 10px; border: 1px solid #475569;
       background: #0f172a; color: white; font-size: 16px;
     }
@@ -91,14 +91,14 @@
   <div id="loginScreen">
     <div class="card">
       <h2 style="color:#38bdf8; margin-top:0;">🌍 عالم مرحب (Sanalika)</h2>
-      <p style="font-size:14px; color:#cbd5e1;">صمّم شخصيتك وادخل المدينة الآن</p>
+      <p id="connStatus" style="font-size:13px; color:#4ade80;">جاري الاتصال بالسيرفر...</p>
       <input type="text" id="playerName" placeholder="اكتب اسم شخصيتك..." maxlength="15" />
       <div class="color-row">
         <div class="color-box">البشرة<input type="color" id="skinColor" value="#f1c27d"></div>
         <div class="color-box">القميص<input type="color" id="shirtColor" value="#3b82f6"></div>
         <div class="color-box">الشعر<input type="color" id="hairColor" value="#1e293b"></div>
       </div>
-      <button class="btn" onclick="enterWorld()">دخول اللعبة 🚀</button>
+      <button class="btn" id="enterBtn" onclick="enterWorld()">دخول اللعبة 🚀</button>
     </div>
   </div>
 
@@ -184,11 +184,19 @@
   </div>
 
   <script>
-    const socket = io();
+    let socket = null;
+    try {
+      if (typeof io !== 'undefined') {
+        socket = io({ transports: ['polling', 'websocket'] });
+      }
+    } catch (e) {
+      console.error(e);
+    }
+
     const canvas = document.getElementById('worldCanvas');
     const ctx = canvas.getContext('2d');
 
-    let myId = null;
+    let myId = 'local_player';
     let currentRoom = 'main_street';
     let roomPlayers = {};
     let bubbles = {};
@@ -200,6 +208,17 @@
       beach: 'شاطئ الشمس'
     };
 
+    if (socket) {
+      socket.on('connect', () => {
+        document.getElementById('connStatus').innerText = '✅ متصل بالسيرفر وجاهز للعب';
+      });
+      socket.on('connect_error', () => {
+        document.getElementById('connStatus').innerText = '⚠️ وضع اللعب المحلي (جاري إعادة المحاولة...)';
+      });
+    } else {
+      document.getElementById('connStatus').innerText = '⚠️ تعذر تحميل مكتبة الاتصال - ستعمل اللعبة محلياً';
+    }
+
     function resize() {
       canvas.width = window.innerWidth;
       canvas.height = window.innerHeight;
@@ -209,19 +228,3 @@
 
     function enterWorld() {
       const name = document.getElementById('playerName').value.trim() || 'زائر';
-      const skin = document.getElementById('skinColor').value;
-      const shirt = document.getElementById('shirtColor').value;
-      const hair = document.getElementById('hairColor').value;
-
-      socket.emit('joinGame', { name, skin, shirt, hair });
-      document.getElementById('loginScreen').style.display = 'none';
-      document.getElementById('gameContainer').style.display = 'block';
-    }
-
-    socket.on('initPlayer', (p) => {
-      myId = p.id;
-      document.getElementById('hudName').innerText = p.name;
-      document.getElementById('hudCoins').innerText = p.coins;
-    });
-
-    socket.on('updateStats', (p) => {
